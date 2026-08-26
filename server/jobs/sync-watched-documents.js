@@ -132,6 +132,7 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.js");
           ...currentDocumentData,
           pageContent: newContent,
           docId: document.docId,
+          workspaceDocId: document.docId,
         },
         document.docpath,
         true
@@ -177,6 +178,7 @@ const { DocumentSyncRun } = require("../models/documentSyncRun.js");
               ...currentDocumentData,
               pageContent: newContent,
               docId: additionalDocumentRef.docId,
+              workspaceDocId: additionalDocumentRef.docId,
             },
             additionalDocumentRef.docpath
           );

@@ -44,9 +44,23 @@ function findMatureOrphans(
   });
 }
 
-function findOrphanVectorRows(rows, liveDocIds) {
+function findOrphanVectorRows(
+  rows,
+  liveDocIds,
+  { now = Date.now(), graceMs } = {}
+) {
+  const ageLimit =
+    Number.isFinite(graceMs) && graceMs >= 0
+      ? graceMs
+      : DEFAULT_ORPHAN_GRACE_MS;
+
   return rows
-    .filter((row) => row.workspaceDocId && !liveDocIds.has(row.workspaceDocId))
+    .filter((row) => {
+      if (!row.workspaceDocId || liveDocIds.has(row.workspaceDocId))
+        return false;
+      const createdAt = Date.parse(row.vectorCreatedAt || "");
+      return Number.isFinite(createdAt) && now - createdAt >= ageLimit;
+    })
     .map((row) => row.id);
 }
 

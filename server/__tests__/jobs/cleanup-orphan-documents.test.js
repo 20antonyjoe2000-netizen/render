@@ -54,16 +54,31 @@ describe("cleanup orphan document safeguards", () => {
   });
 
   it("preserves vectors without a verified document identity", () => {
+    const now = Date.now();
     expect(
       findOrphanVectorRows(
         [
           { id: "legacy-vector" },
-          { id: "deleted-vector", workspaceDocId: "deleted-doc" },
-          { id: "live-vector", workspaceDocId: "live-doc" },
+          {
+            id: "recent-deleted-vector",
+            workspaceDocId: "deleted-doc",
+            vectorCreatedAt: new Date(now).toISOString(),
+          },
+          {
+            id: "old-deleted-vector",
+            workspaceDocId: "deleted-doc",
+            vectorCreatedAt: new Date(now - 86_400_000).toISOString(),
+          },
+          {
+            id: "live-vector",
+            workspaceDocId: "live-doc",
+            vectorCreatedAt: new Date(now - 86_400_000).toISOString(),
+          },
         ],
-        new Set(["live-doc"])
+        new Set(["live-doc"]),
+        { now, graceMs: 60 * 60 * 1000 }
       )
-    ).toEqual(["deleted-vector"]);
+    ).toEqual(["old-deleted-vector"]);
   });
 
   it("stamps native worker payloads with their document identity", () => {

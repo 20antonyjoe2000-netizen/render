@@ -34,6 +34,6 @@ describe("asPdf", () => {
       reason: "invalid PDF",
       documents: [],
     });
-    expect(mockTrashFile).toHaveBeenCalledWith("/tmp/broken.pdf");
+    expect(mockTrashFile).not.toHaveBeenCalled();
   });
 });

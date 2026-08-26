@@ -33,7 +33,7 @@ const storageRoot =
  * filters on). Any database or vector scan error aborts the whole cleanup so
  * a partial snapshot can never be treated as authoritative.
  */
-async function sweepOrphanVectors(prisma) {
+async function sweepOrphanVectors(prisma, graceMs) {
   const workspaces = await prisma.workspaces.findMany({
     select: { slug: true },
   });
@@ -47,17 +47,13 @@ async function sweepOrphanVectors(prisma) {
   const { client } = await VectorDb.connect();
 
   for (const { slug } of workspaces) {
-    let table = null;
-    try {
-      table = await client.openTable(slug);
-    } catch {
-      continue; // namespace doesn't exist — nothing to sweep
-    }
+    if (!(await VectorDb.namespaceExists(client, slug))) continue;
+    const table = await client.openTable(slug);
 
     const rows = await table.query().limit(1_000_000).toArray();
     // Legacy rows without a stable document identity are preserved. Deleting
     // them based on their vector row ID can erase valid document embeddings.
-    const orphanRowIds = findOrphanVectorRows(rows, liveDocIds);
+    const orphanRowIds = findOrphanVectorRows(rows, liveDocIds, { graceMs });
 
     if (orphanRowIds.length === 0) {
       log(`  ${slug}: no orphan vectors`);
@@ -118,8 +114,14 @@ async function runCleanup() {
   const prisma = new PrismaClient();
 
   try {
+    const configuredGraceMs = Number(process.env.ORPHAN_CLEANUP_GRACE_MS);
+    const graceMs =
+      Number.isFinite(configuredGraceMs) && configuredGraceMs >= 0
+        ? configuredGraceMs
+        : DEFAULT_ORPHAN_GRACE_MS;
+
     log("Sweeping orphan vectors from vector DB...");
-    await sweepOrphanVectors(prisma);
+    await sweepOrphanVectors(prisma, graceMs);
 
     // These queries intentionally bypass model helpers that convert database
     // errors into empty arrays. An empty snapshot is safe only when it was
@@ -170,9 +172,8 @@ async function runCleanup() {
       }
     }
 
-    const graceMs = Number(process.env.ORPHAN_CLEANUP_GRACE_MS);
     const filesToDelete = findMatureOrphans(orphanCandidates, {
-      graceMs: Number.isFinite(graceMs) ? graceMs : DEFAULT_ORPHAN_GRACE_MS,
+      graceMs,
     });
 
     if (filesToDelete.length === 0) return; // No orphaned files to delete

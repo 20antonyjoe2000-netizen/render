@@ -27,13 +27,23 @@ fi
 server_pid=$!
 
 (
-  trap 'exit 0' TERM INT
-  while true; do
-    node /app/collector/index.js
-    collector_status=$?
-    echo "Collector exited with status ${collector_status}; restarting in 2 seconds."
-    sleep 2
-  done
+  collector_loop() {
+    local collector_pid=""
+    local collector_status
+
+    trap 'if [ -n "$collector_pid" ]; then kill "$collector_pid" 2>/dev/null || true; fi; exit 0' TERM INT
+    while true; do
+      node /app/collector/index.js &
+      collector_pid=$!
+      wait "$collector_pid"
+      collector_status=$?
+      collector_pid=""
+      echo "Collector exited with status ${collector_status}; restarting in 2 seconds."
+      sleep 2
+    done
+  }
+
+  collector_loop
 ) &
 collector_supervisor_pid=$!
 

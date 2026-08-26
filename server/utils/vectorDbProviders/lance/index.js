@@ -330,6 +330,7 @@ class LanceDb extends VectorDatabase {
     try {
       const { pageContent, docId, ...metadata } = documentData;
       if (!pageContent || pageContent.length == 0) return false;
+      const vectorCreatedAt = new Date().toISOString();
 
       this.logger("Adding new vectorized document into namespace", namespace);
       if (!skipCache) {
@@ -345,7 +346,12 @@ class LanceDb extends VectorDatabase {
               const id = uuidv4();
               const { id: _id, ...metadata } = chunk.metadata;
               documentVectors.push({ docId, vectorId: id });
-              submissions.push({ id: id, vector: chunk.values, ...metadata });
+              submissions.push({
+                id: id,
+                vector: chunk.values,
+                ...metadata,
+                vectorCreatedAt,
+              });
             });
           }
 
@@ -422,6 +428,7 @@ class LanceDb extends VectorDatabase {
             // https://github.com/hwchase17/langchainjs/blob/2def486af734c0ca87285a48f1a04c057ab74bdf/langchain/src/vectorstores/pinecone.ts#L64
             metadata: {
               ...metadata,
+              vectorCreatedAt,
               pageNumber: allPages.length > 0 ? allPages[i] : defaultPageNumber,
               text: allChunks[i],
             },
