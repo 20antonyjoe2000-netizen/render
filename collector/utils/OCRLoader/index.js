@@ -3,6 +3,19 @@ const os = require("os");
 const path = require("path");
 const { VALID_LANGUAGE_CODES } = require("./validLangs");
 
+function getOcrWorkerCount({
+  maxWorkers = null,
+  cpuCount = os.cpus().length,
+} = {}) {
+  const configuredWorkers = Number(process.env.PDF_OCR_MAX_WORKERS);
+  const requestedWorkers =
+    maxWorkers ??
+    (Number.isInteger(configuredWorkers) && configuredWorkers > 0
+      ? configuredWorkers
+      : 2);
+  return Math.max(1, Math.min(requestedWorkers, cpuCount, 4));
+}
+
 class OCRLoader {
   /**
    * The language code(s) to use for the OCR.
@@ -111,7 +124,7 @@ class OCRLoader {
     const { createWorker, OEM } = require("tesseract.js");
     const BATCH_SIZE = batchSize;
     const MAX_EXECUTION_TIME = maxExecutionTime;
-    const NUM_WORKERS = maxWorkers ?? Math.min(os.cpus().length, 4);
+    const NUM_WORKERS = getOcrWorkerCount({ maxWorkers });
     const totalPages = pdfDocument.numPages;
     const workerPool = await Promise.all(
       Array(NUM_WORKERS)
@@ -229,7 +242,7 @@ class OCRLoader {
     const { createWorker, OEM } = require("tesseract.js");
     const results = new Map();
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "anyllm-pages-"));
-    const NUM_WORKERS = maxWorkers ?? Math.min(os.cpus().length, 4);
+    const NUM_WORKERS = getOcrWorkerCount({ maxWorkers });
     let workerPool = [];
 
     try {
@@ -454,3 +467,4 @@ class PDFSharp {
 }
 
 module.exports = OCRLoader;
+module.exports.getOcrWorkerCount = getOcrWorkerCount;

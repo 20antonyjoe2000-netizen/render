@@ -25,6 +25,7 @@ const prisma = require("../utils/prisma");
 const { getVectorDbClass } = require("../utils/helpers");
 const { fileData } = require("../utils/files");
 const { Telemetry } = require("../models/telemetry");
+const { withWorkspaceDocumentId } = require("./embedding-worker-utils");
 
 const queue = [];
 const cancelled = new Set();
@@ -107,7 +108,7 @@ async function processQueue() {
 
     const { vectorized, error } = await VectorDb.addDocumentToNamespace(
       workspaceSlug,
-      { ...data, docId },
+      withWorkspaceDocumentId({ ...data, docId }, docId),
       filePath
     );
 

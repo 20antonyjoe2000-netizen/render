@@ -10,7 +10,29 @@ const { default: slugify } = require("slugify");
 const PDFLoader = require("./PDFLoader");
 const OCRLoader = require("../../../utils/OCRLoader");
 
-async function asPdf({
+async function asPdf(args = {}) {
+  const { fullFilePath = "", filename = "", options = {} } = args;
+
+  try {
+    return await processPdf(args);
+  } catch (error) {
+    const reason = error?.message || `Failed to process ${filename}.`;
+    if (!options.absolutePath) {
+      try {
+        trashFile(fullFilePath);
+      } catch {}
+    }
+
+    console.error(`[asPDF] Failed to process ${filename}: ${reason}`);
+    return {
+      success: false,
+      reason,
+      documents: [],
+    };
+  }
+}
+
+async function processPdf({
   fullFilePath = "",
   filename = "",
   options = {},

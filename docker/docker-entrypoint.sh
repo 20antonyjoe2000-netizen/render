@@ -16,14 +16,36 @@ if [ -z "$STORAGE_DIR" ]; then
     echo "================================================================"
 fi
 
-{
+(
   cd /app/server/ &&
     # Disable Prisma CLI telemetry (https://www.prisma.io/docs/orm/tools/prisma-cli#how-to-opt-out-of-data-collection)
     export CHECKPOINT_DISABLE=1 &&
     npx prisma generate --schema=./prisma/schema.prisma &&
     npx prisma migrate deploy --schema=./prisma/schema.prisma &&
     node /app/server/index.js
-} &
-{ node /app/collector/index.js; } &
-wait -n
-exit $?
+) &
+server_pid=$!
+
+(
+  trap 'exit 0' TERM INT
+  while true; do
+    node /app/collector/index.js
+    collector_status=$?
+    echo "Collector exited with status ${collector_status}; restarting in 2 seconds."
+    sleep 2
+  done
+) &
+collector_supervisor_pid=$!
+
+shutdown() {
+  trap - TERM INT
+  kill "$server_pid" "$collector_supervisor_pid" 2>/dev/null || true
+  wait "$server_pid" 2>/dev/null || true
+  wait "$collector_supervisor_pid" 2>/dev/null || true
+}
+trap shutdown TERM INT
+
+wait "$server_pid"
+server_status=$?
+shutdown
+exit "$server_status"

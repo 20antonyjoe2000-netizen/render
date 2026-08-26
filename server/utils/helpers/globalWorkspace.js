@@ -119,9 +119,6 @@ async function retireOldWorkspaces(_globalWorkspace) {
   if (already === "true") return;
 
   const { getVectorDbClass } = require("../../utils/helpers");
-  const path = require("path");
-  const fs = require("fs");
-  const storageRoot = path.resolve(__dirname, "../../storage");
   const VectorDb = getVectorDbClass();
 
   const oldWorkspaces = await prisma.workspaces.findMany({
@@ -196,20 +193,6 @@ async function retireOldWorkspaces(_globalWorkspace) {
     } catch (e) {
       console.error(`retireOldWorkspaces error for ${ws.slug}:`, e.message);
     }
-  }
-
-  // Drop orphaned on-disk document JSON for the retired workspaces.
-  // The global pool starts empty (documents are re-uploaded via Settings).
-  const customDocsDir = path.join(storageRoot, "documents", "custom-documents");
-  if (fs.existsSync(customDocsDir)) {
-    try {
-      for (const f of fs.readdirSync(customDocsDir)) {
-        if (!f.endsWith(".json")) continue;
-        try {
-          fs.unlinkSync(path.join(customDocsDir, f));
-        } catch {}
-      }
-    } catch {}
   }
 
   await SystemSettings._updateSettings({ [MIGRATION_FLAG]: "true" });
