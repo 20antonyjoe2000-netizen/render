@@ -2,6 +2,7 @@ process.env.NODE_ENV === "development"
   ? require("dotenv").config({ path: `.env.${process.env.NODE_ENV}` })
   : require("dotenv").config();
 const DEFAULT_COLLECTOR_PORT = 8888;
+const COLLECTOR_HOST = "127.0.0.1";
 
 function reqBody(request) {
   return typeof request.body === "string"
@@ -46,9 +47,14 @@ function getCollectorPort() {
   return DEFAULT_COLLECTOR_PORT;
 }
 
+function getCollectorHost() {
+  return COLLECTOR_HOST;
+}
+
 module.exports = {
   reqBody,
   queryParams,
   validBaseUrl,
   getCollectorPort,
+  getCollectorHost,
 };
